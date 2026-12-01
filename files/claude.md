@@ -23,7 +23,8 @@ For any non-trivial work, follow this local skill chain.
 - **project-time** — turn a project-sized idea (new project or large multi-feature initiative) into a technical roadmap with milestones. Resolves stack, architecture, scope, and non-functional targets up front so feature-level brainstorms stop re-litigating them. Optional — skip for a single feature inside an existing codebase. Hands off to brainstorming-time (one milestone at a time).
 - **brainstorming-time** — turn an idea (or one roadmap milestone) into a reviewable spec with a mind map. Use BEFORE any creative work (new features, new components, behavior changes). Non-trivial specs get one fresh-context Goldfish review (`egm:egm-synthesizer`) before the user gate — that is the only place egm is used; do not run `egm-brainstorm` / `egm-draft`. Hands off to writing-plans-time.
 - **writing-plans-time** — turn an approved spec into a plan with a File Edit Manifest and parallel-executable waves. Use BEFORE touching code. Hands off to executing-plan-time.
-- **executing-plan-time** — run the plan end-to-end: git worktree, parallel implementer subagents, TDD-before-commit, per-task spec + code-quality review, final verification, branch finishing. Use to implement plans.
+- **executing-plan-time** — run the plan end-to-end: git worktree, parallel implementer subagents, TDD-before-commit, per-task spec + code-quality review, PR opened, final verification, then `/babysit` on the PR. Use to implement plans.
+- **/babysit** — last step of every pipeline that opens a PR: loops over new PR comments (humans + bots), failing CI and conflicts; fixes and pushes or replies with a push-back; retriggers CodeRabbit when it skipped a re-review; notifies you for the merge decision once bots are quiet and CI is green. Never merges.
 
 Inside the chain, do not skip a stage. If you find yourself coding a chain-sized change without a plan, stop and back up.
 
