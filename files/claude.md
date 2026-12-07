@@ -16,27 +16,48 @@ Behavioral guidelines that bias toward correctness, simplicity, and a clean main
 - Match existing style even if you'd do it differently. Mention unrelated dead code; don't delete it unless asked.
 - Remove orphans your changes created (unused imports/vars/functions). Don't remove pre-existing dead code.
 
-## 3. The Workflow Chain (project → brainstorm → plan → execute)
+## 3. Workflows
 
-For any non-trivial work, follow this local skill chain.
+Two flows exist. Pick one per task; never nest one inside the other (each already carries its own TDD and review).
 
-- **project-time** — turn a project-sized idea (new project or large multi-feature initiative) into a technical roadmap with milestones. Resolves stack, architecture, scope, and non-functional targets up front so feature-level brainstorms stop re-litigating them. Optional — skip for a single feature inside an existing codebase. Hands off to brainstorming-time (one milestone at a time).
-- **brainstorming-time** — turn an idea (or one roadmap milestone) into a reviewable spec with a mind map. Use BEFORE any creative work (new features, new components, behavior changes). Non-trivial specs get one fresh-context Goldfish review (`egm:egm-synthesizer`) before the user gate — that is the only place egm is used; do not run `egm-brainstorm` / `egm-draft`. Hands off to writing-plans-time.
-- **writing-plans-time** — turn an approved spec into a plan with a File Edit Manifest and parallel-executable waves. Use BEFORE touching code. Hands off to executing-plan-time.
-- **executing-plan-time** — run the plan end-to-end: git worktree, parallel implementer subagents, TDD-before-commit, per-task spec + code-quality review, PR opened, final verification, then `/babysit` on the PR. Use to implement plans.
-- **/babysit** — last step of every pipeline that opens a PR: loops over new PR comments (humans + bots), failing CI and conflicts; fixes and pushes or replies with a push-back; retriggers CodeRabbit when it skipped a re-review; notifies you for the merge decision once bots are quiet and CI is green. Never merges.
+### The oro flow (default for new non-trivial work)
 
-Inside the chain, do not skip a stage. If you find yourself coding a chain-sized change without a plan, stop and back up.
+grill-with-docs → prototype (optional) → to-spec → to-tickets → implement / implement-spec → pr → retro
+
+- **/oro** — the front door. Pick the on-ramp, finish it interactively, say go once, then it runs unattended to a PR: spec → tickets → locked-test build → blind review → docs sync → PR → `/babysit` → retro. Never merges.
+- **On-ramps:** an idea → **grill-with-docs**; a huge unclear effort (more than one session) → **wayfinder**, one decision per session, re-run `/oro` until the map is clear; a hard bug with unknown cause → **diagnosing-bugs**; incoming issues or external PRs → **triage**.
+- **prototype** — only when a design question cannot be settled in conversation.
+- Keep grilling, to-spec and to-tickets in one context window.
+- **Once per repo:** run **setup-oro-skills** before first use. It records the tracker (GitHub issues or local files), triage labels and domain-doc layout, and generates and commits a `verify-<app>` skill. An existing codebase with no glossary: **bootstrap-domain-docs**.
+- **Codebase upkeep:** **improve-codebase-architecture**, **codebase-design**, **domain-modeling**, **maintain-verification-skill**.
+- **Helpers:** **wait-what**, **to-questionnaire**, **wizard** (steps only I can do), **research**, **handoff**, **grill-me** (no repo).
+
+### The classic chain (still valid)
+
+project-time → brainstorming-time → writing-plans-time → executing-plan-time
+
+- Use it when you want a roadmap with milestones, a saved plan with a File Edit Manifest, or `/dev --auto` over many phases.
+- Non-trivial specs get one fresh-context Goldfish review (`egm:egm-synthesizer`) in brainstorming-time before the user gate — that is the only place egm is used; do not run `egm-brainstorm` / `egm-draft`.
 
 ### Routing: which front door
 
-Pick by the job — do not nest one in the other (the chain's per-task unit is already a stricter ship; nesting just double-loads discipline).
-
 - **Direct** — trivial work (typo, one-liner, config tweak, a question): just do it, verify, done. No pipeline.
-- **`/ship` (ship-pipeline)** — small, self-contained feature in one sitting: planner → tester → coder → reviewer, sequential, single branch, no worktree, left for your review. Use when ALL hold: single feature with no roadmap/saved-spec need, fits one wave (no parallel tasks / no overlap analysis), and per-task gating isn't required.
-- **The chain (project → brainstorm → plan → execute)** — anything bigger. Escalate here if ANY hold: needs multiple milestones or a spec worth saving, tasks parallelize (wants worktree + overlap gate), or you want the TDD-before-commit artifact + per-task review.
+- **`/fix`** — a single known bug, or a punch-list of small fixes.
+- **`/ship`** — one small self-contained feature in one sitting, no saved spec needed.
+- **`/oro`** — anything bigger, or anything that starts unclear. Default when unsure.
+- **`/dev`** — a multi-phase roadmap on the classic chain.
+- **`/babysit`** — last step of every pipeline that opens a PR: works review comments, failing CI and conflicts until the PR is quiet, then notifies you for the merge decision. Never merges.
 
-When unsure between `/ship` and the chain, ask which door; default to the chain.
+Inside a flow, do not skip a stage. If you find yourself coding a flow-sized change without a spec, stop and back up.
+
+### Domain docs
+
+- Read `GLOSSARY.md` and the ADRs (locations in `docs/agents/domain.md`) before exploring or naming anything.
+- A new term or a hard-to-reverse decision goes into them through **domain-modeling**, in the same PR as the code.
+
+### GitHub
+
+- Use `gh api` (REST) for every GitHub call; the recipes are in `~/.claude/skills/loop-kernel/github.md`. `gh pr` / `gh issue` / `gh run` fail in cloud sessions.
 
 ## 4. Subagent Discipline
 
@@ -52,7 +73,8 @@ The main context is precious, but a subagent costs a cold start and a lossy hand
 
 - Transform tasks into verifiable goals: "Add validation" → "Write tests for invalid inputs, then make them pass." "Fix the bug" → "Write a test that reproduces it, then make it pass."
 - Never mark a task complete without proof: tests run, output captured, behavior demonstrated. Evidence before assertions, always.
-- **TDD-before-commit contract:** write the failing test, observe the failure, implement, observe the pass, commit. The fail-log + pass-log + commit triple is the artifact. "I tested it manually" is not an artifact.
+- **TDD contract:** a separate agent (`oro-tester`) writes the failing test and shows it red; the test is hash-locked and a hook blocks edits to it; the coder makes it pass. A wrong test is changed only through a `TEST-DISPUTE:`, never edited to get green. The fail-log + pass-log + commit triple is the artifact. "I tested it manually" is not an artifact.
+- **Review is blind:** use **blind-review**. Fresh reviewers see only the spec or ticket and the diff, never the author's report. Five axes: Standards, Spec, Quality (thermo-nuclear), Minimal (ponytail), and Behaviour, which drives the app with the repo's `verify-<app>` skill when one exists. `[P0]`–`[P2]` findings block; `[P3]` never does.
 
 ## 6. Graphify — Always-On Knowledge Graph
 
@@ -67,6 +89,7 @@ The main context is precious, but a subagent costs a cold start and a lossy hand
 - Write rules for yourself that prevent the same mistake. Be specific — vague lessons don't change behavior.
 - At session start in projects with `tasks/lessons.md`, scan relevant entries.
 - The mistake rate should drop session over session.
+- After a build, run **retro** in the same session: it reads the session and the loop-kernel's findings, lessons and human PR comments. Mechanical mistakes become automated checks; judgement calls become coding standards.
 
 ## 8. Autonomous Bug Fixing
 
